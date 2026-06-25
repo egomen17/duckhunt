@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avcılık Oyunu</title>
+    <style>
+        /* Genel Sayfa Ayarları */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: #87CEEB; /* Mavi Gökyüzü */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* Oyun Alanı */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 100px); /* Buton alanı için pay */
+            overflow: hidden;
+        }
+
+        /* Bulutlar */
+        .cloud {
+            position: absolute;
+            background: #ffffff;
+            border-radius: 50px;
+            opacity: 0.9;
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: #ffffff;
+            border-radius: 50%;
+        }
+        .cloud-1 { width: 120px; height: 40px; top: 10%; left: 15%; }
+        .cloud-2 { width: 180px; height: 60px; top: 20%; left: 60%; }
+
+        /* Çimenlik Zemin */
+        #grass {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 25%;
+            background: linear-gradient(to top, #2d7a2d, #4cd14c);
+            border-top: 5px solid #246324;
+            z-index: 2;
+        }
+
+        /* Nişangah (Ekranın Tam Ortasında Sabit) */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 60px;
+            height: 60px;
+            transform: translate(-50%, -50%);
+            border: 4px solid #ff0000;
+            border-radius: 50%;
+            z-index: 10;
+            pointer-events: none; /* Tıklamayı engellememesi için */
+        }
+        #crosshair::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -10px;
+            width: 72px;
+            height: 2px;
+            background: #ff0000;
+            transform: translateY(-50%);
+        }
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: -10px;
+            width: 2px;
+            height: 72px;
+            background: #ff0000;
+            transform: translateX(-50%);
+        }
+
+        /* Av (Ördek / Tavuk) */
+        #target {
+            position: absolute;
+            top: 40%; /* Nişangah hizasına yakın */
+            right: -80px; /* Ekranın sağından başlayacak */
+            width: 60px;
+            height: 50px;
+            font-size: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        /* Arayüz Bilgileri (Skor ve Can) */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 15;
+        }
+        .heart {
+            color: red;
+            font-size: 28px;
+        }
+
+        /* Kontrol Paneli (Ateş Butonu) */
+        #controls {
+            width: 100%;
+            height: 100px;
+            background: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+        #fire-btn {
+            padding: 15px 40px;
+            font-size: 22px;
+            font-weight: bold;
+            color: white;
+            background: #cc0000;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 5px #990000;
+            transition: all 0.1s;
+        }
+        #fire-btn:active {
+            box-shadow: 0 2px #990000;
+            transform: translateY(3px);
+        }
+
+        /* Oyun Bitti Ekranı */
+        #game-over-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        #game-over-screen h1 {
+            font-size: 60px;
+            color: #ff3333;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+        #game-over-screen button {
+            padding: 10px 25px;
+            font-size: 20px;
+            cursor: pointer;
+            background: #4cd14c;
+            border: none;
+            color: white;
+            border-radius: 50px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        
+        <div id="ui-panel">
+            <div>SKOR: <span id="score-display">0</span></div>
+            <div>CAN: <span id="lives-display">❤️❤️❤️</span></div>
+        </div>
+
+        <div id="crosshair"></div>
+
+        <div id="target">🦆</div>
+
+        <div id="grass"></div>
+
+        <div id="game-over-screen">
+            <h1>KAYBETTİNİZ!</h1>
+            <p style="font-size: 24px; margin-bottom: 20px;">Toplam Skor: <span id="final-score">0</span></p>
+            <button onclick="resetGame()">Yeniden Başla</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button id="fire-btn">ATEŞ ET (Space)</button>
+    </div>
+
+    <script>
+        // Değişkenler
+        let score = 0;
+        let lives = 3;
+        let speed = 4; // Başlangıç hızı
+        let gameActive = true;
+        let targetX = -100; // Hedefin X pozisyonu
+        let animationFrameId;
+
+        // HTML Elemanları
+        const target = document.getElementById('target');
+        const scoreDisplay = document.getElementById('score-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScore = document.getElementById('final-score');
+        const fireBtn = document.getElementById('fire-btn');
+        const container = document.getElementById('game-container');
+
+        // Rastgele hayvan seçimi (Ördek veya Tavuk)
+        const animals = ['🦆', '🐓', '🐤'];
+        function spawnTarget() {
+            targetX = window.innerWidth; // Sağ taraftan başlat
+            target.style.right = 'auto'; 
+            
+            // Rastgele dikey konum (Ekranın ortasındaki nişangah hizasına yakın olması için %35 ile %55 arası)
+            const randomY = Math.floor(Math.random() * 20) + 35;
+            target.style.top = randomY + '%';
+            
+            // Rastgele hayvan görünümü
+            target.textContent = animals[Math.floor(Math.random() * animals.length)];
+        }
+
+        // Hedef Hareketi (Sağdan Sola)
+        function updateTargetMovement() {
+            if (!gameActive) return;
+
+            targetX -= speed;
+            target.style.left = targetX + 'px';
+
+            // Eğer hedef vurulmadan sol ekrandan tamamen çıkarsa
+            if (targetX < -60) {
+                spawnTarget(); // Yeni hedef gönder
+            }
+
+            animationFrameId = requestAnimationFrame(updateTargetMovement);
+        }
+
+        // Ateş Etme Mantığı
+        function fireWeapon() {
+            if (!gameActive) return;
+
+            // Ekranın tam merkez koordinatları (Nişangahın olduğu yer)
+            const centerX = window.innerWidth / 2;
+            const centerY = (window.innerHeight - 100) / 2;
+
+            // Hedefin anlık konum kutusu
+            const targetRect = target.getBoundingClientRect();
+            const targetCenterX = targetRect.left + (targetRect.width / 2);
+            const targetCenterY = targetRect.top + (targetRect.height / 2);
+
+            // Hedef ile nişangah arasındaki mesafe hesabı
+            const distanceX = Math.abs(centerX - targetCenterX);
+            const distanceY = Math.abs(centerY - targetCenterY);
+
+            // Tolerans değeri (Nişangahın yarıçapı civarı: 35 piksel)
+            if (distanceX < 35 && distanceY < 35) {
+                // HEDEF VURULDU
+                score++;
+                scoreDisplay.textContent = score;
+                
+                // Oyun zorlaşsın diye her vuruşta hızı biraz arttırıyoruz
+                speed += 0.5; 
+
+                // Vurulma efekti ve yeni hedefe geçiş
+                target.style.transform = 'scale(0) rotate(180deg)';
+                setTimeout(() => {
+                    target.style.transform = 'scale(1) rotate(0deg)';
+                    spawnTarget();
+                }, 200);
+
+            } else {
+                // ISKA GEÇİLDİ
+                lives--;
+                updateLivesDisplay();
+
+                // Ekranı anlık kırmızı yaparak ıskalama efekti verelim
+                container.style.backgroundColor = 'rgba(255, 0, 0, 0.3)';
+                setTimeout(() => { container.style.backgroundColor = '#87CEEB'; }, 100);
+
+                if (lives <= 0) {
+                    endGame();
+                }
+            }
+        }
+
+        // Can Göstergesini Güncelleme
+        function updateLivesDisplay() {
+            let hearts = '';
+            for (let i = 0; i < lives; i++) {
+                hearts += '❤️';
+            }
+            livesDisplay.textContent = hearts || '❌';
+        }
+
+        // Oyunu Bitirme
+        function endGame() {
+            gameActive = false;
+            cancelAnimationFrame(animationFrameId);
+            finalScore.textContent = score;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // Yeniden Başlatma
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            speed = 4;
+            gameActive = true;
+            scoreDisplay.textContent = score;
+            updateLivesDisplay();
+            gameOverScreen.style.display = 'none';
+            spawnTarget();
+            updateTargetMovement();
+        }
+
+        // Dinleyiciler (Buton ve Klavye Kontrolleri)
+        fireBtn.addEventListener('click', fireWeapon);
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault(); // Sayfanın aşağı kaymasını engeller
+                fireWeapon();
+                // Butona basılma efekti simülasyonu
+                fireBtn.style.transform = 'translateY(3px)';
+                fireBtn.style.boxShadow = '0 2px #990000';
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                fireBtn.style.transform = 'none';
+                fireBtn.style.boxShadow = '0 5px #990000';
+            }
+        });
+
+        // Oyunu İlk Kez Başlat
+        spawnTarget();
+        updateTargetMovement();
+    </script>
+</body>
+</html>
